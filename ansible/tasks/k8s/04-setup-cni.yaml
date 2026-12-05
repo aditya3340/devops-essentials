@@ -1,0 +1,38 @@
+---
+
+  - name: Install helm 
+    ansible.builtin.shell: |
+      curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
+      chmod 700 get_helm.sh
+      ./get_helm.sh
+    args:
+      creates: /usr/local/bin/helm
+  
+  - name: verify helm installation
+    ansible.builtin.command: command -v helm
+    register: helm_check
+    failed_when: false
+  
+  - name: copy cilium values file
+    ansible.builtin.copy:
+      src: files/cilium-values.yaml
+      dest: /tmp/cilium-values.yaml
+  
+  - name: check if cilium helm release already installed
+    ansible.builtin.command: helm status cilium -n kube-system
+    register: cilium_status
+    failed_when: false
+    changed_when: false
+  
+  - name: Install cilium helm chart
+    ansible.builtin.command: >
+      helm upgrade --install cilium oci://quay.io/cilium/charts/cilium
+      --version {{ CILIUM_VERSION }}
+      --namespace kube-system
+      -f /tmp/cilium-values.yaml
+    when: cilium_status.rc != 0
+    
+
+    
+
+  

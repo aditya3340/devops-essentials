@@ -1,0 +1,17 @@
+---
+  - name: verify enovy gateway api
+    ansible.builtin.command: helm status envoy -n envoy-gateway-system
+    register: envoy_gateway_check
+    failed_when: false
+    changed_when: false
+
+  - name: Install envoy gateway api
+    become: false
+    ansible.builtin.command: >
+      helm install eg oci://docker.io/envoyproxy/gateway-helm \
+        --version {{ ENVOY_GATEWAY_API_VERSION }} \
+        -n envoy-gateway-system \
+        --create-namespace
+    when: envoy_gateway_check.rc != 0
+  
+  

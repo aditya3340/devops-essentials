@@ -1,0 +1,9 @@
+---
+- name: rke2 cluster Installation
+  hosts: all
+  vars:
+    RKE2_VERSION: v1.37.2+rke2r1
+  tasks:
+  - import_tasks: tasks/rke2/check-and-install-rke2.yaml
+  - import_tasks: tasks/rke2/setup-binaries.yaml
+  

@@ -1,0 +1,46 @@
+---
+  - name: update the apt package and install packages
+    become: true
+    ansible.builtin.apt:
+      pkg:
+        - apt-transport-https
+        - ca-certificates
+        - curl
+        - gpg
+  
+  - name: ensure apt keyrings directory exists
+    become: true
+    ansible.builtin.file:
+      path: /etc/apt/keyrings
+      state: directory
+      mode: '0755'
+  
+  - name: download the public signing key for the k8s package repository
+    become: true
+    ansible.builtin.shell: curl -fsSL https://pkgs.k8s.io/core:/stable:/{{ K8S_VERSION }}/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+    args:
+      creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  
+  - name: configure kubernetes.list
+    become: true
+    ansible.builtin.copy:
+      content: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/{{ K8S_VERSION }}/deb/ /\n"
+      dest: /etc/apt/sources.list.d/kubernetes.list
+
+  - name: update apt packages and install kubernetes binaries
+    become: true
+    ansible.builtin.apt:
+      pkg:
+        - kubelet
+        - kubeadm
+        - kubectl
+      update_cache: yes
+
+  - name: enable kubelet service
+    become: true
+    ansible.builtin.systemd_service:
+      name: kubelet
+      enabled: true
+      state: started
+      daemon_reload: true
+  

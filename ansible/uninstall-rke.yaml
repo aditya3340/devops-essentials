@@ -1,0 +1,8 @@
+---
+- name: Uninstall rke2 cluster
+  hosts: all
+  tasks:
+    - name: run uninstall script of rke2 cluster
+      ansible.builtin.shell: /usr/local/bin/rke2-uninstall.sh
+      become: true
+      become_user: root

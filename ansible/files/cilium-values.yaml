@@ -1,0 +1,5 @@
+kubeProxyReplacement: true
+cni:
+  enabled: true
+operator:
+  enabled: true

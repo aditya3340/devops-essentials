@@ -1,0 +1,80 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+#
+# Single raw Ubuntu VM.
+#
+# Vagrant only provisions base OS prerequisites (hostname resolution, swap off,
+# kernel modules/sysctl for Kubernetes networking). Everything else is done manually.
+
+IMAGE_NAME = "bento/ubuntu-24.04"
+
+NODES = {
+  "ubuntu" => { ip: "192.168.56.10", cpu: 2, mem: 4096 },
+  "worker1" => { ip: "192.168.56.11", cpu: 2, mem: 2048 },
+}
+
+HOSTS_BLOCK = NODES.map { |name, cfg| "#{cfg[:ip]} #{name}" }.join("\n")
+
+def common_prep_script(hosts_block)
+  <<~SCRIPT
+    set -euo pipefail
+    export DEBIAN_FRONTEND=noninteractive
+
+    echo "==> Updating package repository index..."
+    apt-get update -y
+
+    echo "==> Installing essential runtime dependencies..."
+    apt-get install -y --no-install-recommends \
+      ca-certificates curl gnupg lsb-release apt-transport-https \
+      software-properties-common net-tools
+
+    echo "==> Configuring cluster-wide hostname resolution..."
+    cat <<'HOSTS' >> /etc/hosts
+    #{hosts_block}
+    HOSTS
+
+    echo "==> Disabling swap..."
+    swapoff -a
+    sed -i.bak '/swap/s/^/#/' /etc/fstab || true
+
+    echo "==> Loading kernel modules required by Kubernetes networking..."
+    cat <<'MODULES' > /etc/modules-load.d/k8s.conf
+    overlay
+    br_netfilter
+    MODULES
+    modprobe overlay
+    modprobe br_netfilter
+
+    echo "==> Applying required sysctl settings..."
+    cat <<'SYSCTL' > /etc/sysctl.d/99-kubernetes.conf
+    net.bridge.bridge-nf-call-iptables = 1
+    net.bridge.bridge-nf-call-ip6tables = 1
+    net.ipv4.ip_forward = 1
+    SYSCTL
+    sysctl --system
+  SCRIPT
+end
+
+Vagrant.configure("2") do |config|
+  config.vm.box = IMAGE_NAME
+
+  NODES.each do |name, cfg|
+    config.vm.define name do |node|
+      node.vm.hostname = name
+      node.vm.network "private_network", ip: cfg[:ip]
+
+      node.vm.provider :libvirt do |lv|
+        lv.memory = cfg[:mem]
+        lv.cpus   = cfg[:cpu]
+      end
+
+      node.vm.provider "virtualbox" do |vb|
+        vb.name   = name
+        vb.memory = cfg[:mem]
+        vb.cpus   = cfg[:cpu]
+      end
+
+      node.vm.provision "shell", inline: common_prep_script(HOSTS_BLOCK)
+    end
+  end
+end

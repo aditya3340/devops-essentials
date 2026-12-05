@@ -1,0 +1,31 @@
+---
+- name: prerequisites on every node
+  hosts: k8s_cluster
+  vars:
+    CONTAINERD_RELEASE: containerd-2.4.2-linux-amd64.tar.gz
+    CONTAINERD_VERSION: v2.4.2
+    K8S_VERSION: v1.37
+  tasks:
+  - import_tasks: tasks/k8s/01-setup-cri.yaml
+  - import_tasks: tasks/k8s/02-install-kubeadm-cluster.yaml
+
+- name: Bootstrap control plane
+  hosts: k8s_control_plane
+  vars:
+    POD_NETWORK_CIDR: 10.244.0.0/16
+    CILIUM_VERSION: 1.20.5
+  tasks:
+  - import_tasks: tasks/k8s/03-kubeadm-init.yaml
+  - import_tasks: tasks/k8s/04-setup-cni.yaml
+
+- name: Join worker nodes
+  hosts: k8s_workers
+  tasks:
+  - import_tasks: tasks/k8s/06-kubeadm-join.yaml
+
+- name: Configure cluster
+  hosts: k8s_control_plane
+  vars:
+    ENVOY_GATEWAY_API_VERSION: v1.10.0
+  tasks:
+  - import_tasks: tasks/k8s/05-configure-cluster.yaml

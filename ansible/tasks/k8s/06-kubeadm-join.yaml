@@ -1,0 +1,19 @@
+---
+
+  - name: generate fresh join command on control plane
+    ansible.builtin.command: kubeadm token create --print-join-command
+    delegate_to: "{{ groups['k8s_control_plane'][0] }}"
+    run_once: true
+    register: join_command
+    changed_when: false
+  
+  - name: check if node already joined
+    ansible.builtin.command: systemctl is-active kubelet
+    register: kubelet_check
+    failed_when: false
+    changed_when: false
+  
+  - name: join worker to cluster
+    become: true
+    ansible.builtin.command: "{{ join_command.stdout }}"
+    when: kubelet_check.rc != 0

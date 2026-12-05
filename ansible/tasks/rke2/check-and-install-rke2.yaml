@@ -1,0 +1,32 @@
+---
+  - name: Installed rke2 cluster check
+    ansible.builtin.command: systemctl is-active rke2-server.service
+    register: rke2_cluster_check
+    failed_when: false
+  
+  - name: Install rke2 cluster
+    become: true
+    become_user: root
+    ansible.builtin.shell: curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION={{ RKE2_VERSION }} sh -
+    when: rke2_cluster_check.rc != 0
+
+  - name: enable rke2 cluster
+    become: true
+    become_user: root
+    ansible.builtin.systemd_service:
+      name: rke2-server.service
+      enabled: true
+  
+  - name: start rke2 cluster
+    become: true
+    become_user: root
+    ansible.builtin.systemd_service:
+      name: rke2-server.service
+      state: started
+
+  - name: rke2 cluster status
+    ansible.builtin.service_facts:
+
+  - name: show rke2 cluster status
+    ansible.builtin.debug:
+      var: ansible_facts.services['rke2-server.service'] 

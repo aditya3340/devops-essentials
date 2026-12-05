@@ -1,0 +1,23 @@
+---
+
+  - name: Create cluster with kubeadm - {{ K8S_VERSION }}
+    become: true
+    ansible.builtin.command: kubeadm init --pod-network-cidr={{ POD_NETWORK_CIDR }}
+    args:
+      creates: /etc/kubernetes/admin.conf
+
+  - name: create kubeconfig directory for the current user
+    ansible.builtin.file:
+      path: '{{ ansible_facts.user_dir }}/.kube'
+      state: directory
+      mode: '0755'
+  
+  - name: copy kubeconfig to .kube directory
+    become: true
+    ansible.builtin.copy:
+      src: /etc/kubernetes/admin.conf
+      dest: '{{ ansible_facts.user_dir }}/.kube/config'
+      remote_src: true
+      owner: '{{ ansible_user }}'
+      group: '{{ ansible_user }}'
+      mode: '0600'
